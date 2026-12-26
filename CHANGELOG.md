@@ -7,6 +7,56 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and this pro
 
 ## [Unreleased]
 
+## [0.3.3] — 2026-12-24
+
+**The toolchain moves to cyrius 6.7.24, the pin agnos itself builds with since 1.58.0,** so the game and the
+kernel share a compiler again. The executables are about half the size. The game does not change: rides,
+frames, sound and recorded logs come out as they did in 0.3.2.
+
+### Changed
+
+- **Toolchain `6.7.18` → `6.7.24`**, and the vendored stdlib re-synced from it: every file in `lib/` is
+  byte-identical to 6.7.24's. Two modules are new there: its `alloc.cyr` includes `alloc_scope`, and its
+  `args.cyr` and `io.cyr` include `mmap`. No code change was needed. Verified across the two toolchains,
+  byte-identical: the gate's output, four `--sim` runs, all 1800 frames of a 30 s film, four screenshots, the
+  texture, and the `--wav` mix. A recording made by the 6.7.18 build replays exactly on the 6.7.24 one.
+- **CI and the release workflow download the toolchain's installer, then run it**, and retry a download that
+  fails. It was piped straight into `sh`.
+
+### Fixed
+
+- **`cyrius audit` failed at 6.7.24 with "8 undocumented public fns"**: a function whose only line above is an
+  `#ifdef` or an `#else` no longer counts as documented. The eight, in `gpu.cyr` and `main.cyr`, have comments.
+
+### Corrected
+
+- The README, the roadmap and two source comments named `cyrius tests`, which cyrius removed in 6.7.12. It is
+  `cyrius test`.
+- Comments that were wrong about the target: `fx.cyr` and `track.cyr` said it has no FPU, and `audio.cyr` that
+  the kernel saves no floating-point state. It has one, the kernel keeps each process's state, and Cyrius has
+  `f64`. The simulation is fixed point by choice, so that a ride replays from its log bit for bit.
+- Comments that were wrong about the language: that a function must be defined before the line that calls it,
+  that Cyrius has no structs and no 32-bit integer type, that it has no maths functions, that nothing in it
+  extends a sign on load, that two local arrays in one function overlap, and that the order of
+  `[deps] stdlib` matters.
+- A comment that was wrong about the kernel: `uptime_ms #40` has not been frozen during a foreground run
+  since agnos 1.57.7 (the ride keeps `uptime_us #95`, for its microseconds).
+- Nine comments and one roadmap line pointed into agnos, naad and cyrius-doom by line number, and eight of
+  the ten numbers no longer matched. Nine go by the name of the function, constant or label now; the tenth
+  went with the sentence it stood in.
+
+### Notes
+
+- Binary 470,296 → 251,744 bytes (agnos: 491,360 → 268,392): 6.7.24 no longer writes zero-filled arrays into
+  the file. `--check` takes 22% less CPU time (16.9 → 13.1 s, the best of seven alternating runs on a busy
+  machine).
+- The kernel's op `0x0F` validator, its field mask and its refusal codes are the same text at agnos 1.58.2 as
+  at 1.57.17, which the gate was last compared with.
+- The agnos build passes `--check` under mirshi, and its recording of a 40 s ride is the same file the host
+  build writes. A 400-frame ride and `--verify` at frames 120 and 715 were run against a stand-in for the
+  kernel, compiled by each toolchain, and made the same calls with the same data. **None of this has been on
+  hardware**, nor has anything since 0.2.1.
+
 ## [0.3.2] — 2026-11-08
 
 **Audit and repair.** A sweep of all 8,900 lines found 29 defects: 1 high, 11 medium, 17 low. The

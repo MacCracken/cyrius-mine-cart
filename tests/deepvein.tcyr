@@ -1,4 +1,4 @@
-# deepvein.tcyr — `cyrius tests`: the whole host gate, as a test.
+# deepvein.tcyr — `cyrius test`: the whole host gate, as a test.
 #
 # ⭐ NOT A SECOND TEST SUITE. This runs mc_check() — the exact code behind `mine-cart --check` — so the
 # toolchain's test runner and the burn gate cannot disagree about what passed: the fixed-point core,

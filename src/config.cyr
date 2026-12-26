@@ -6,10 +6,8 @@
 # this file and nothing else. If you find yourself typing a literal into track.cyr or cart.cyr,
 # it belongs here instead.
 #
-# ⚠ The texture's own constants (MC_TEX, MC_TEX_HALF, MC_TEXFULL) stay in tex.cyr, next to the code
-# that paints with them. Everything that shapes the world or the projection is here.
-# ⛔ ONE DECLARATION EACH. A second `var MC_W = ...` anywhere would not be an error — Cyrius lets the
-# last one win, silently, across the WHOLE program including code compiled before it.
+# ⛔ ONE DECLARATION EACH. A second `var MC_W = ...` with another value would not be an error — the last
+# one wins across the WHOLE program, code compiled before it included, and the build only warns.
 #
 # ⛔ UNITS ARE NOT DECORATION. Three different scales coexist and mixing them is the easiest way to
 # produce a game that is subtly wrong everywhere:
@@ -237,8 +235,8 @@ var MC_TAU_Q16 = 411775;
 # coordinate with w-1 and h-1 on every fetch, so a non-power-of-two texture does not wrap — it reads
 # the wrong texel and paints a plausible WRONG picture. The kernel rejects it (GPO_E_TEXDIM) rather
 # than clamping, so 128 is the contract, not a preference.
-# ⚠ These live here rather than in tex.cyr because geom.cyr bands its u coordinates against them and
-# Cyrius is single-pass — geom is compiled before tex.
+# ⚠ These live here rather than in tex.cyr because both geom.cyr, which bands its u coordinates against
+# them, and tex.cyr, which paints with them, need them.
 var MC_TEX      = 128;               # texels on each axis
 var MC_TEXFULL  = 8388608;           # 128 << 16 — one full wrap, in 16.16 texels
 # ⭐ ONE TEXTURE, TWO MATERIALS, BANDED ALONG u — AND THE OP FORCES THIS, IT IS NOT A CHOICE.

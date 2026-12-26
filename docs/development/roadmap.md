@@ -29,8 +29,9 @@ numbers (triangle counts, `|D|` margins, sim telemetry) live in the README and t
   reaches one), then a ride with `--record /tmp/ride.dvrp`, and `--replay` of that log on a host.
   `--verify` is the only instrument that can see a picture that is ABI-legal and wrong.
   - agnos's `scripts/burn/stage-tools.sh` copies `build/mine-cart_agnos` from this repo as committed.
-  - A log records which simulation made it (0.2.2 is revision 0, 0.2.3–0.3.1 revision 1, 0.3.2 revision 2), and a build
-    refuses another revision's log by name — replay a log with the build that recorded it.
+  - A log records which simulation made it (0.2.2 is revision 0, 0.2.3–0.3.1 revision 1, 0.3.2 and later
+    revision 2), and a build refuses another revision's log by name — replay a log with a build of the
+    same revision.
 - **Tuning — step 4's question, and now step 6's.** `--sim` says: hands off, the cart falls into the
   first gap at 89 m every time and never reaches a fork; the reference autopilot takes every fork's wet
   shaft and still never dies in two minutes, though it slips measurably more there (the CHANGELOG has
@@ -56,7 +57,7 @@ numbers (triangle counts, `|D|` margins, sim telemetry) live in the README and t
   op-to-op prep-arena race was fixed in agnos 1.56.33 — the kernel side exists. Buildable on the host:
   a 48-byte-vertex emitter for `0x0A`, `refcore` modelling src-over so `--verify` can compare it, and
   the gate's "exactly one record" narrowed to "exactly one `0x0F` record". ⚠ `0x0A` does not bin: its
-  budget is `w × h × triangles × 3 ≤ 2^26` over its own rect (agnos `kernel/core/gpu.cyr:105`), at
+  budget is `w × h × triangles × 3 ≤ 2^26` over its own rect (agnos `GPU_EDGE_WORK_MAX`), at
   most 87 triangles at 640×400, each ~0.46 ms by the kernel's own fit if it spans the rect. So fog is
   a few bands in a tight rect around the far bore, and its real cost is an iron measurement. Better
   done after the burns above, so a picture that goes wrong has one new op to blame, not two.
@@ -85,13 +86,13 @@ numbers (triangle counts, `|D|` margins, sim telemetry) live in the README and t
 - **A window instead of fullscreen.** The transport question is settled — setu 0.8.0 speaks the
   agnos channel band (`#97 chan_op`), and puka has presented a composited window since 2026-08-07. The
   one blocker left is that no colour-writing GPU op lets the caller name its destination (see the
-  README); agnos lists that as an open bite, not scheduled.
+  README). Still so at agnos 1.58.2, whose `planning/gpu.md` lists it as an open bite, not scheduled.
 
 ## Instruments, for whoever picks this up
 
 | Question | Instrument |
 |---|---|
-| Will the kernel accept it? | `mine-cart --check` / `cyrius tests` |
+| Will the kernel accept it? | `mine-cart --check` / `cyrius test` |
 | What does it look like? | `tools/shot.cyr` (stills; `--pilot 2` takes the spur), `tools/film.cyr` (video) |
 | Does the GPU draw what the reference does? | `mine-cart --verify` on iron — `--pilot 1 --frames N` for a frame of the autopilot's ride |
 | Is it the same ride? | `--record` on the ride, `--replay` on a host, `film --log` to watch it |

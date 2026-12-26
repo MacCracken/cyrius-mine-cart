@@ -117,10 +117,12 @@ fn mc_fbinfo(): i64 {
     return 1;
 }
 #else
+# no console to ask on the host: the ride and --verify report it and stop
 fn mc_fbinfo(): i64 { return 0; }
 #endif
 
 #ifdef CYRIUS_TARGET_AGNOS
+# take the three #86 slots and upload the texture; 0 leaves the step that failed in mc_gpu_err
 fn mc_gpu_init(): i64 {
     var vbytes = MC_TRI_MAX * 64;
     var tbytes = MC_TEX * MC_TEX * 4;
@@ -141,6 +143,7 @@ fn mc_gpu_init(): i64 {
     return 1;
 }
 #else
+# no GPU on the host
 fn mc_gpu_init(): i64 { return 0; }
 #endif
 
@@ -181,6 +184,7 @@ fn mc_gpu_readback(): i64 {
     return 1;
 }
 #else
+# no GPU on the host: 0, as for a frame #92 refused
 fn mc_gpu_frame(): i64 { return 0; }
 # flip the finished back buffer (#84); 0 means the double buffer is not armed
 fn mc_gpu_present(): i64 { return 0; }
@@ -189,6 +193,7 @@ fn mc_gpu_readback(): i64 { return 0; }
 #endif
 
 #ifdef CYRIUS_TARGET_AGNOS
+# give the #86 slots back
 fn mc_gpu_free(): i64 {
     if (mc_slot_va > 0) { syscall(74, mc_slot_va); }
     if (mc_slot_ta > 0) { syscall(74, mc_slot_ta); }
@@ -197,5 +202,6 @@ fn mc_gpu_free(): i64 {
     return 0;
 }
 #else
+# no slots were taken on the host
 fn mc_gpu_free(): i64 { return 0; }
 #endif

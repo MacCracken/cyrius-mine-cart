@@ -17,19 +17,21 @@
 # no resampling. That integer relationship is the single luckiest fact in this file.
 #
 # ⛔ NO FLOATING POINT IN THE HOT LOOP, AND THAT IS A DELIBERATE CHOICE RATHER THAN A LIMITATION.
-# Cyrius has f64 as a compiler builtin (f64_add/mul/div/sin/cos/tan/...), it produces correct results,
-# and it builds for --agnos — all measured, not assumed. But cyrius-doom, the only program known to
-# run on real AGNOS iron, uses f64 in ZERO of its source files, and nothing in kernel/core/ring3.cyr
-# saves FPU state across a ring transition. So f64 is used where it is genuinely better — computing
-# filter coefficients on the HOST, offline — and the shipped binary runs pure Q16.16.
-# ⇒ The coefficient table below was generated with f64 by the exact expression in
-#   naad/src/filter.cyr:267, then rounded to Q1.30. Same maths, none of the risk.
+# Cyrius has f64 (add, mul and div in the compiler; sin, cos and tan with its math and ganita modules),
+# it produces correct results, and it builds for --agnos — all measured, not assumed. The kernel keeps
+# each process's SSE state too (agnos kernel/arch/x86_64/fpu.cyr), so f64 would be safe there. But the
+# pump this follows, cyrius-doom's, is integer throughout and iron-debugged. So f64 is used where it is
+# genuinely better — computing filter coefficients on the HOST, offline — and the shipped binary runs
+# pure Q16.16.
+# ⇒ The coefficient table below was generated with f64 by the exact expression in naad's
+#   _filter_svf_compute (src/filter.cyr), at q 0.707 and 48 kHz, then rounded to Q1.30.
 #
 # ⭐ THE ALGORITHMS ARE NOT INVENTED HERE. The state-variable filter is the Cytomic/Simper topology
-# as implemented in naad/src/filter.cyr:349 (_filter_svf_compute_lowpass — the alloc-free path; the
-# four-output variant allocates per sample and would be fatal at 48 kHz). The ring pump follows
-# cyrius-doom/src/audio.cyr:564, which is iron-debugged. Reference implementations that already work
-# beat clever new ones, and both are cited so the derivation is checkable.
+# as implemented in naad's src/filter.cyr: _filter_svf_step, which allocates nothing (before naad 2.3.2
+# it was _filter_svf_compute_lowpass). filter_svf_process_sample, which returns all four outputs,
+# allocates on every call and would be fatal at 48 kHz. The ring pump follows audio_tick in
+# cyrius-doom's src/audio.cyr, which is iron-debugged. Reference implementations that already work beat
+# clever new ones, and both are cited so the derivation is checkable.
 
 # ---- format, frozen ------------------------------------------------------------------------------
 var AUD_RATE      = 48000;
@@ -40,10 +42,10 @@ var AUD_FR_TICK   = 800;         # 48000 / 60 — exact
 var AUD_RING_FR   = 16384;       # kernel SND_CBL_FRAMES mirror; fill = (RING-1) - snd_avail
 
 # ⚠ RING DEPTH IS A TUNING KNOB WITH A DISPUTED HISTORY, NOT A CONSTANT TO COPY BLIND.
-# cyrius-doom/src/audio.cyr:55 raised this 3072 -> 8192 -> 12288 across iron burns chasing an echo,
-# and its own comment says the root cause is UNDETERMINED: either genuine underrun-replay (the HDA
-# BDL re-plays ~28 ms of stale ring, which sounds like an ECHO rather than like silence) or an
-# inaccurate LPIB register, which is a known-unreliable way to track hardware position.
+# cyrius-doom raised its own (AUDIO_AGNOS_TARGET) 3072 -> 8192 -> 12288 across iron burns chasing an
+# echo, and its comment leaves the root cause UNDETERMINED: either genuine underrun-replay (the HDA BDL
+# re-plays ~28 ms of stale ring, which sounds like an ECHO rather than like silence) or an inaccurate
+# LPIB register, which is a known-unreliable way to track hardware position.
 # ⇒ Start LOW for latency and raise only if an echo appears on iron. 4800 frames = 100 ms.
 var AUD_TARGET_FR = 4800;
 var AUD_MAX_ITERS = 8;           # cap mix chunks per tick; MAXITERS * AUD_FR_TICK must exceed TARGET
@@ -102,7 +104,7 @@ fn aud_svf_init(): i64 {
 }
 
 # ---- the filter ------------------------------------------------------------------------------------
-# Cytomic/Simper state-variable filter, low-pass output. Ported from naad/src/filter.cyr:349.
+# Cytomic/Simper state-variable filter, low-pass output. The equations of naad's _filter_svf_step.
 #   v3 = in - ic2eq ;  v1 = a1*ic1eq + a2*v3 ;  v2 = ic2eq + a2*ic1eq + a3*v3
 #   ic1eq = 2*v1 - ic1eq ;  ic2eq = 2*v2 - ic2eq ;  lowpass = v2
 # ⚠ Coefficients are Q1.30 and the signal is Q16.16, so a product is >>> 30 to land back in Q16.16.

@@ -3,8 +3,8 @@
 # ⭐ THE TRACK IS THE WORLD. There is no 3D scene here, no mesh, no spatial index. A flat array of
 # 256 cm segments carrying a curvature and a pitch IS the entire world state, and everything the
 # player sees is derived from walking it. That is not a shortcut around a 3D engine — it is what
-# makes a 60 Hz fixed-point simulation on a machine with no FPU tractable, and what makes the
-# replay test possible: the whole world is a few kilobytes of integers.
+# keeps the 60 Hz fixed-point simulation small, and what makes the replay test possible: the whole
+# world is a few kilobytes of integers.
 #
 # ⛔⛔ THE RING INDEX IS A MASK, NEVER A MODULO, AND THIS IS NOT A MICRO-OPTIMISATION.
 # The obvious index is `pos_seg % 96`. It is wrong, and wrong in the worst way — it works perfectly
@@ -19,17 +19,16 @@
 #        truth. A u16 is the right size to store and the wrong size to index with.
 
 # ---- the ring, struct-of-arrays ----------------------------------------------------------------
-# ⚠ ONE ARRAY PER FIELD, NOT AN ARRAY OF RECORDS. There is no struct in this language, and beyond a
-# handful of instances an interleaved layout means every access is a multiply plus an offset that
-# has to be kept in sync by hand across every call site. Six flat arrays cost six names and nothing
-# else.
+# ⚠ ONE ARRAY PER FIELD, NOT AN ARRAY OF RECORDS. A reader asks for one field of one segment
+# (trk_curve_at, trk_kind_at, ...), and a flat array is indexed by the segment alone. Six arrays cost
+# six names and nothing else.
 #
 # ⭐ EACH FIELD IS A FULL i64 SLOT EVEN THOUGH THE DESIGN CALLS THEM i16/u8/u16, AND THAT IS
-# DELIBERATE. Packing them would save 5 KB of a 2 MB binary and buy, in exchange, the single
-# nastiest trap in this language: load32/load16/load8 ALL ZERO-EXTEND — there is no sign-extending
-# load — so a negative curve stored as an i16 reads back as ~65000 instead of -500. The value is
-# plausible, the compiler is silent, and the track bends the wrong way. Full slots make every read
-# already-signed and correct.
+# DELIBERATE. Packing them would save 5 KB and buy, in exchange, the single nastiest trap in this
+# language: load32/load16/load8 ALL ZERO-EXTEND, so a negative curve stored as an i16 and read with
+# load16 comes back as ~65000 instead of -500. (A read through a `*i16` does extend the sign; a load16
+# somebody writes next to it does not.) The value is plausible, the compiler is silent, and the track
+# bends the wrong way. Full slots make every read already-signed and correct.
 # ⇒ The declared widths are still enforced, on the WRITE side, by trk_put(). The contract is kept
 #   where it can be checked instead of where it can silently rot.
 var trk_curve[128];        # i16  brads of heading change across this segment, + = right

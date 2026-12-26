@@ -16,8 +16,8 @@
 #   · the per-triangle reserved dword is zero                     GPO_E_TRILIST
 #   · |D| <= 2^31-1 at the four DRAW RECT corners                 GPO_E_DRANGE
 #
-# ⚠ Split out of geom.cyr in 0.2.2 so the HUD (hud.cyr) can emit into the same record: Cyrius is
-# single-pass, and the frame builder calls the HUD while the HUD calls the emitter.
+# ⚠ Split out of geom.cyr in 0.2.2 so the HUD (hud.cyr) can emit into the same record: the frame
+# builder calls the HUD, and both call the emitter.
 
 # ---- the two vertex lists ---------------------------------------------------------------------
 # 64 B per triangle, exactly GPU_TPER_VTX_BYTES.

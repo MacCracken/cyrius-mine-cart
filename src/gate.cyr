@@ -1,7 +1,7 @@
 # gate.cyr — the host gate, `mine-cart --check`: will the kernel accept what this game emits?
 #
 # ⭐ Its own file so tests/deepvein.tcyr can run it too — main.cyr cannot be included by a test, because
-# its last line starts the game. The gate is the same code either way; `cyrius tests` and `--check`
+# its last line starts the game. The gate is the same code either way; `cyrius test` and `--check`
 # cannot disagree about what passed.
 # ⚠ Included LAST (after gpu.cyr): it drives every other module, including the op-record packer.
 

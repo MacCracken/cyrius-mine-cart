@@ -44,7 +44,7 @@
 #
 # The problem is that **no GPU op that writes colour lets the caller name where the colour goes.**
 # gpu_tri_persp derives its destination from two kernel module globals (gpu_bb_a_mc / gpu_bb_b_mc,
-# agnos kernel/core/gpu.cyr:1543-1545) and the record ABI has no field to override it —
+# agnos kernel/core/gpu.cyr) and the record ABI has no field to override it, at agnos 1.58.2 too —
 # gpo_field_mask(0x0F) is 0x00FF, dwords 0-7 only, and the validator's reserved sweep rejects
 # anything else. So a GPU draw lands in the SAME shared back buffer the compositor stages into
 # between its deferred #39 and its #84 flip, and #92 carries no process identity to arbitrate.
@@ -57,8 +57,8 @@
 
 include "lib/io.cyr"
 include "src/say.cyr"
-# ⚠ fx BEFORE geom: geom's curve integration is built on fx_mul/fx_sin, and Cyrius is single-pass —
-# a function must be defined before the line that calls it. fxtest needs say.cyr's ps/pn/nl.
+# Bottom up, for the reader: a call to a function defined further down compiles as well. fxtest needs
+# say.cyr's ps/pn/nl.
 include "src/fx.cyr"
 include "src/fxtest.cyr"
 include "src/config.cyr"
@@ -81,19 +81,14 @@ include "src/gpu.cyr"
 include "src/gate.cyr"
 
 # ---- frame pacing ------------------------------------------------------------------------------
-# ⛔⛔ NEVER SPIN ON THE CLOCK ON AGNOS. A foreground exec runs ring-3 with interrupts DISABLED, so a
-# busy-wait like `while (clock() < deadline) { }` does not merely burn CPU — on the #40 clock the
-# value it is waiting on cannot move, and the machine hangs forever with no diagnostic. sleep_ms(#41)
-# is what opens a kernel `sti` window, which is why pacing goes through it.
+# ⛔ SLEEP, DO NOT SPIN. sleep_ms #41 blocks this process and gives its CPU to the others while it waits;
+# a busy-wait on a clock keeps that CPU. Before agnos 1.57.7 it was worse than wasteful: a foreground
+# `run` program executed with interrupts off, uptime_ms #40 counted timer ticks, and
+# `while (uptime_ms() < deadline) { }` waited on a value that could not move, with no diagnostic.
 #
-# ⛔⛔ AND THE CLOCK IS #95, NOT #40. THIS COST NOTHING ONLY BECAUSE THE KERNEL SAYS SO OUT LOUD.
-# uptime_ms #40 reads `timer_ticks`, and a FOREGROUND `run` program executes with IF cleared, so the
-# timer never fires and #40 is FROZEN FOR THE WHOLE RUN — agnos kernel/core/syscall.cyr:7440 states
-# it plainly: "Any `run`-launched program timing itself with #40 measures zero." It advances only
-# inside the brief sti window sleep_ms itself opens, which makes it a clock that moves only when you
-# are already asleep: 10 ms granularity against a 16.67 ms frame, and self-referential to boot.
-# ⇒ uptime_us #95 reads rdtsc, needs no interrupts, and is MICROSECONDS. The kernel calls it "the
-#   only correct clock on that path".
+# ⛔ AND THE CLOCK IS #95, NOT #40. uptime_us #95 reads rdtsc, needs no interrupts, and is MICROSECONDS
+# against a 16,667 us frame. #40 reads the same calibrated TSC since agnos 1.57.7, in whole
+# milliseconds; before that it was the 10 ms tick, FROZEN for the whole of a foreground run.
 # ⚠ #95 RETURNS -1 WHEN CALIBRATION WAS REFUSED, DELIBERATELY RATHER THAN A PLAUSIBLE ZERO — the
 #   kernel notes that a tool which cannot tell "no clock" from "0 us elapsed" already burned two
 #   flashes. So -1 is handled as "do not pace" rather than arithmetic'd into a huge sleep.
@@ -104,6 +99,7 @@ var mc_deadline_us = 0;
 var mc_clock_ok    = 1;        # 0 once #95 has reported it has no calibrated clock
 
 #ifdef CYRIUS_TARGET_AGNOS
+# hold the ride to CFG_TICK_HZ: sleep out what is left of this frame, or resync if it ran late
 fn mc_pace(): i64 {
     if (mc_clock_ok == 0) { return 0; }
     var now = syscall(95);                        # uptime_us — rdtsc, valid with IF=0
@@ -122,6 +118,7 @@ fn mc_pace(): i64 {
     return rem;
 }
 #else
+# the host has no panel to pace against, and the modes it runs are headless
 fn mc_pace(): i64 { return 0; }
 #endif
 

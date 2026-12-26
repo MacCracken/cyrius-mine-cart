@@ -28,8 +28,8 @@ fn att_true(name, cond): i64 {
 }
 
 # read sample i of the mix buffer as a SIGNED value
-# ⚠ load16 ZERO-extends — there is no sign-extending load in this language — so a negative sample
-# reads back as ~65000 unless it is manually converted. This is the single easiest way to conclude
+# ⚠ load16 ZERO-extends, so a negative sample reads back as ~65000 unless it is converted (or read
+# through a `*i16`, which extends the sign). This is the single easiest way to conclude
 # the mixer is broken when it is not.
 fn att_sample(i): i64 {
     var v = load16(&aud_pcm + i * AUD_BPF) & 0xFFFF;

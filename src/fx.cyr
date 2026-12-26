@@ -1,10 +1,11 @@
 # fx.cyr — Q16.16 fixed point, a 256-entry Q1.15 sine table, and xorshift32.
 #
-# ⭐ WHAT THIS FILE IS FOR. Every number in DEEPVEIN's simulation passes through here. There is no
-# FPU on the target and no libm to call, so "the maths" is not a detail underneath the game — it IS
-# the game's substrate, and a rounding rule that differs by one ulp between two call sites is a
-# desync that only shows up ten thousand frames later. This file exists so there is exactly ONE
-# definition of each operation and exactly one place to be wrong.
+# ⭐ WHAT THIS FILE IS FOR. Every number in DEEPVEIN's simulation passes through here. The target has an
+# FPU and Cyrius has f64; the simulation is fixed point by choice, so that a ride replays from its log
+# bit for bit. That makes "the maths" the game's substrate and not a detail underneath it, and a
+# rounding rule that differs by one ulp between two call sites is a desync that only shows up ten
+# thousand frames later. This file exists so there is exactly ONE definition of each operation and
+# exactly one place to be wrong.
 #
 # ⛔⛔ THE TRAP THAT DOMINATES THIS ENTIRE FILE, AND WHICH COST NOTHING ONLY BECAUSE IT WAS MEASURED
 # BEFORE A LINE WAS WRITTEN:
@@ -39,15 +40,16 @@ var FX_HALF  = 32768;         # 0.5
 
 # The largest magnitude fx_div may be handed. `(a << 16)` overflows i64 above 2^47, silently, and
 # turns a positive input into a large negative output with no trap (measured: fx_div(1<<47, ONE)
-# returned -140737488355328). Clamping is the only defence the language offers.
+# returned -140737488355328). There is no checked or saturating shift, so fx_div clamps `a` first.
 var FX_DIV_MAX = 140737488355327;    # 2^47 - 1
 
 # ---- multiply --------------------------------------------------------------------------------
 # ⭐ THE i64 INTERMEDIATE IS THE WHOLE POINT. a and b are each Q16.16, so the product is Q32.32 and
 # needs 64 bits BEFORE the shift brings it back to Q16.16. Doing this in 32 bits — which is what a
-# naive port does — discards the high half and is the classic fixed-point bug. Cyrius has no 32-bit
-# arithmetic type, so we get the wide intermediate for free; the discipline that remains is to shift
-# AFTER multiplying, never before.
+# naive port does — discards the high half and is the classic fixed-point bug. Cyrius multiplies
+# integers in 64 bits, those declared `i32` too, so we get the wide intermediate for free; the
+# discipline that remains is to shift AFTER multiplying, never before, and never to park the product
+# in an `i32`.
 #
 # ⚠ SAFE INPUT RANGE: |a| * |b| must stay under 2^63. With both operands Q16.16 that is
 # |a_real| * |b_real| < 2^31 — e.g. two values under 46340.0 each. Speeds, leans, curvatures and

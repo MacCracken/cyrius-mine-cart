@@ -36,8 +36,7 @@ fn wav_str4(p, a, b, c, d): i64 {
     return 0;
 }
 
-# ⚠ ONE local array per function is the rule in this language — multiple locals alias 8 bytes apart
-# and silently shred each other. The header is the only local buffer here.
+# fill in the canonical 44-byte RIFF/WAVE header for `frames` frames of the mix
 fn wav_header(hdr, frames): i64 {
     var data_bytes = frames * AUD_BPF;
     wav_str4(hdr + 0, 82, 73, 70, 70);                   # "RIFF"

@@ -38,7 +38,7 @@ cyrius build src/main.cyr build/mine-cart
 **Controls:** A/D or the arrows lean, W or UP jumps, S or DOWN ducks, SHIFT brakes, ESC quits. At a
 fork, double-tap A for the wet shaft or D for the service spur.
 
-`cyrius tests` runs the same host gate through `tests/deepvein.tcyr`.
+`cyrius test` runs the same host gate through `tests/deepvein.tcyr`.
 
 ### Seeing it without a GPU
 
@@ -281,9 +281,9 @@ to the back buffer, in the same dispatch. Colour never got the field depth has.
 
 ## Status
 
-`0.3.2` — the loop, the hazards and the treasure, drawn where the rules apply them; forks (the build
+`0.3.3` — the loop, the hazards and the treasure, drawn where the rules apply them; forks (the build
 order's step 6); a HUD; and the input-log replay that turns every ride into a regression test. Built
-with Cyrius 6.7.18, the toolchain agnos itself builds with — see the [CHANGELOG](CHANGELOG.md).
+with Cyrius 6.7.24, the toolchain agnos itself builds with — see the [CHANGELOG](CHANGELOG.md).
 
 ![0.2.1 and 0.2.2, the same moment of the same ride](docs/screenshots/before-after.png)
 

@@ -26,7 +26,7 @@ fn rr_i32(p): i64 {
 }
 
 # ⛔⛔ THE REFERENCE MUST MODEL THE BACKGROUND WRITE, AND THE FIRST VERSION DID NOT. op 0x0F
-# REPLACES ITS ENTIRE RECT: tri_persp.s:348-360 selects bg where no triangle covered the lane
+# REPLACES ITS ENTIRE RECT: tri_persp.s, at L_STORE, selects bg where no triangle covered the lane
 # (`v_cndmask_b32 v21, v20, v21, s[28:29]`) and then stores UNCONDITIONALLY. A reference that writes
 # only covered pixels is MORE FORGIVING THAN THE HARDWARE — it would have reported a huge diff
 # against a correct GPU and sent the next burn hunting the shader. That is the shared-premise trap
@@ -137,8 +137,7 @@ fn rr_list(list, n, tex): i64 {
     return 0;
 }
 
-# one op 0x0F record: bg over the WHOLE rect, then its triangles. Defined after rr_list because
-# Cyrius is single-pass.
+# one op 0x0F record: bg over the WHOLE rect, then its triangles
 fn rr_record(list, n, tex): i64 {
     rr_clear();
     return rr_list(list, n, tex);

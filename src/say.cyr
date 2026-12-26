@@ -1,8 +1,8 @@
 # say.cyr — the three printing primitives, in their own file so EVERY later file can use them.
 #
-# ⚠ Cyrius is single-pass and silently shadows a duplicate `fn` (last definition wins, warning
-# only), so these must have exactly one home. They lived in main.cyr first, which meant geom.cyr —
-# included earlier — could not report anything about a triangle it dropped.
+# ⚠ A second `fn` of the same name and shape is a warning and not an error (the last definition wins),
+# so these must have exactly one home. They lived in main.cyr first; here, the files and tools that are
+# compiled without main.cyr have them too.
 
 # length of a NUL-terminated string
 fn mc_slen(s): i64 {
