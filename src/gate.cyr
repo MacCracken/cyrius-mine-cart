@@ -58,6 +58,51 @@ fn mc_ck_holes(): i64 {
     return n;
 }
 
+# ---- ⭐ WHAT HAPPENS WHEN A FRAME DOES NOT FIT, on purpose -----------------------------------------
+# The frames of this gate never fill the record, and frames that do are one in thousands. So the record is made
+# smaller here: the fullest frame of the first minute has to give up detail, lose nothing else, and still end with
+# the triangles of the cart and the HUD, byte for byte.
+fn mc_check_squeeze(): i64 {
+    var most = 0;
+    var at = 0;
+    var pass = 0;
+    # find the fullest frame, then ride to it again
+    while (pass < 2) {
+        mc_cart_reset();
+        var f = 0;
+        var last = 3600;
+        if (pass == 1) { last = at + 1; }
+        while (f < last) {
+            if (cart_tick(cart_autopilot()) == 0) { cart_reset(cart_seed, cart_chapter); }
+            if (pass == 0) {
+                if (mc_build(cart_cam_x()) > most) { most = mc_n_a; at = f; }
+            }
+            f = f + 1;
+        }
+        pass = pass + 1;
+    }
+    mc_build(cart_cam_x());
+    var i = 0;
+    while (i < most * 16) { store32(&mc_vtx_b + i * 4, load32(&mc_vtx_a + i * 4)); i = i + 1; }
+    var cap = MC_TRI_MAX;
+    MC_TRI_MAX = most - 9;
+    mc_build(cart_cam_x());
+    MC_TRI_MAX = cap;
+    var ok = 0;
+    if (mc_n_a > 0) { if (mc_n_a <= most - 9) { if (mc_drop_full == 0) { if (mc_refused > 0) { ok = 1; } } } }
+    # the cart takes at least 20 triangles and the HUD at least 14: the last 34 have to be the same
+    i = 1;
+    while (i <= 34 * 16) {
+        if (load32(&mc_vtx_a + (mc_n_a * 16 - i) * 4) != load32(&mc_vtx_b + (most * 16 - i) * 4)) { ok = 0; }
+        i = i + 1;
+    }
+    ps("  a frame of "); pn(most); ps(" triangles in a record of "); pn(most - 9); ps(" gives up ");
+    pn(mc_refused); ps(" far details and nothing of the cart or the HUD: ");
+    if (ok == 1) { ps("PASS"); nl(); return 0; }
+    ps("FAIL"); nl();
+    return 1;
+}
+
 # ---- the host gate ---------------------------------------------------------------------------
 # ⛔ THE ORDER HERE IS DELIBERATE AND IS THE LESSON OF THE RUNGS THIS GAME CONSUMES. The first
 # thing asserted is not "the records are correct" — it is that the gate CAN FAIL (the mutation at
@@ -90,6 +135,14 @@ fn mc_check(): i64 {
     ps(", frame buffer ");
     if (mc_fb_ok() == 1) { ps("ok"); nl(); }
     if (mc_fb_ok() == 0) { ps("UNDER-SIZED"); nl(); bad = bad + 1; }
+
+    # ---- the cart's table was written elsewhere (katachi), so what the rules assume about it is asserted here --------
+    ps("  cart model: "); pn(CART_TRIANGLES); ps(" rows, for this camera and as tall as the beams assume: ");
+    if (mc_cart_model_ok() == 1) { ps("ok"); nl(); }
+    if (mc_cart_model_ok() == 0) {
+        ps("FAIL -- write src/cartmodel.cyr again, or fix config.cyr"); nl();
+        bad = bad + 1;
+    }
 
     mc_sin_init();
     mc_tex_init();
@@ -145,6 +198,7 @@ fn mc_check(): i64 {
     # ⚠ cart_autopilot() is the same reference pilot --sim and the film tool use, so the gate, the
     # telemetry and the recorded video all traverse identical ground.
     mc_cart_reset();
+    mc_cart_out = 0;
     var f = 0;
     while (f < 900) {
         if (cart_tick(cart_autopilot()) == 0) { cart_reset(cart_seed, cart_chapter); }
@@ -316,7 +370,7 @@ fn mc_check(): i64 {
     ps("  "); pn(frames); ps(" frames built ("); pn(900); ps(" on the ride path, 120 at real screen offsets, ");
     pn(60); ps(" at extremes, "); pn(fk_frames); ps(" through a fork both ways), "); pn(tris); ps(" triangles"); nl();
     ps("  per frame "); pn(mintri); ps(" to "); pn(maxtri); ps(" of "); pn(MC_TRI_MAX);
-    ps(" permitted, "); pn(CFG_TRI_RESERVE); ps(" of them held in reserve for the cart;"); nl();
+    ps(" permitted;"); nl();
     ps("    through the fork at the extremes, at most "); pn(fk_max); nl();
 
     # ---- drops, and the distinction that decides whether one is a hole -----------------------
@@ -334,10 +388,15 @@ fn mc_check(): i64 {
     ps(" -- cross is EXACTLY 0 (see geom.cyr), so these cover no pixel and are not holes"); nl();
     ps("  culled: "); pn(dr_cull);
     ps(" wholly outside the draw rect -- no sample inside them anywhere, so not drops either"); nl();
-    # ⚠ Not a failure: optional detail (side tracks, beams, gems, sparks) declining to emit because the
-    # reserve for the cart and the HUD would be breached. Reported so a budget squeeze is visible
-    # BEFORE it becomes a picture with things missing from it.
+    # ⚠ Not a failure: optional detail (side tracks, gems, sparks) left out because the frame was too full. Reported so
+    # a budget squeeze is visible BEFORE it becomes a picture with things missing from it.
     ps("  optional detail refused for room: "); pn(dr_refused); ps(" times"); nl();
+    bad = bad + mc_check_squeeze();
+    # ⚠ The rows of the cart's model are sorted for a range of camera places. Outside of it they may be drawn in the
+    # wrong order, which is legal, complete and wrong: only this count can see it.
+    ps("  the cart seen from outside the places its rows are sorted for: "); pn(mc_cart_out); ps(" frames: ");
+    if (mc_cart_out == 0) { ps("PASS"); nl(); }
+    if (mc_cart_out != 0) { ps("FAIL"); nl(); bad = bad + 1; }
 
     # ---- the rule the geometry was designed around ------------------------------------------
     # ⚠ ZERO MEANS NO TRIANGLE WAS EVER MEASURED, which is a failure and not a division to attempt.

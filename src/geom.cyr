@@ -279,7 +279,6 @@ fn mc_pl_at(k, rz): i64 {
 #   at every depth the frustum reaches — 1.5 s of warning at the redline.
 # ⚠ Front face plus top face: the camera rides above the beam, so the top is what gives it depth.
 fn mc_beam(k, rz, cam_x): i64 {
-    if (mc_room(4) == 0) { return 0; }
     mc_cl_at(k, rz);
     var cx = mc_clx - cam_x;
     var cy = mc_cly;
@@ -361,7 +360,6 @@ fn mc_sign_panel(l, r, t, b, w, row): i64 {
 
 # the sign at depth rz in slab k: two panels, the switched-to side lit
 fn mc_sign(k, rz, cam_x): i64 {
-    if (mc_room(4) == 0) { return 0; }
     mc_cl_at(k, rz);
     var cx = mc_clx - cam_x;
     var w  = mc_wof(rz);
@@ -625,7 +623,7 @@ fn mc_floor_run(k, a, b, st, cam_x, chamber): i64 {
 # ⭐⭐ AND IT SHOWS WHAT THE SIMULATION IS DOING, because nothing else on screen can. It used to be one
 # flat grey plate — the same plate crouched, airborne, gripping or losing the rail. Now:
 #     airborne   the whole cart rises through the jump's arc (CFG_JUMP_LIFT at the top)
-#     crouched   the rider drops below the rim, which is what clears a beam
+#     crouched   the rider ducks until only the helmet clears the rim, which is what clears a beam
 #     warn >= 2  the inside wheel lifts and sparks spray off the outside one — the brief's "wheel
 #                lifting, sparks", hung off cart_warn() exactly where config.cyr said it would be
 # ⚠ Every one of these reads sim state and none of them writes it. The picture can lag or skip a
@@ -641,54 +639,129 @@ fn mc_cart_slab(): i64 {
     return ci;
 }
 
-# the cart: rear plate, crate, rider, jump lift, wheel tip and sparks
-fn mc_cart_draw(cam_x): i64 {
-    var cz = CFG_CART_RZ;
-    var cw = mc_wof(cz);
+# ---- ⭐⭐ THE CART IS A MODEL: ROWS OF TRIANGLES FROM cartmodel.cyr --------------------------------------
+# It used to be three flat cards — plate, crate, rider — which look the same from every side while the camera
+# swings up to 100 ru to either side of the cart. The model is written with katachi (its examples/cart.cyr) and
+# comes as integers, so nothing is loaded and there is no floating point here.
+# ⛔ THE ORDER OF THE ROWS IS THE DEPTH TEST, and it is right only for a camera where CART_SIDE, CART_TOP and
+#   CART_BOTTOM allow one. mc_cart_place counts every frame outside of that, and the gate holds the count at zero.
+# ⚠ A row that faces away is skipped here, every frame, because which ones do depends on the camera.
+# ⚠ The rider is in the table twice, standing and ducked. One of the two is drawn.
+var MC_Q = 256;            # the model's units in one render unit
+var mc_cart_x   = 0;       # the centre line at the cart, relative to the camera, render units
+var mc_cart_y   = 0;       # the rail head under it, the jump included
+var mc_cart_ll  = 0;       # how far the left wheels are off the rail, render units
+var mc_cart_lr  = 0;       # ...and the right ones
+var mc_cart_outward = 0;   # which way the rail throws the cart: -1 left, 1 right, 0 straight
+var mc_cart_out = 0;       # frames seen from where the rows are not sorted for — held at zero by the gate
+
+# how far the model is lifted at its own x, in its units: a straight line from the left wheels to the right ones
+fn mc_cart_lift(x): i64 {
+    var hw = CFG_CART_HW * MC_Q;
+    return ((mc_cart_ll * (hw - x) + mc_cart_lr * (hw + x)) * MC_Q) / (2 * hw);
+}
+
+# put the cart on the track for this frame: position, jump lift and wheel tip
+fn mc_cart_place(cam_x): i64 {
     # ⚠ the centre line at the cart's depth, not at the near plane — on a bend the cart sits where the
     # TRACK is, and reading endpoint 0 would leave it hanging off the rail through every curve.
-    mc_cl_at(mc_cart_slab(), cz);
-    var ccx = mc_clx - cam_x;
-    var base = mc_cly + MC_FLOOR_Y;                    # the rail head under the wheels
+    mc_cl_at(mc_cart_slab(), CFG_CART_RZ);
+    mc_cart_x = mc_clx - cam_x;
+    mc_cart_y = mc_cly + MC_FLOOR_Y;                   # the rail head under the wheels
 
     # -- the jump: a parabola over the fixed hang time, peaking at CFG_JUMP_LIFT --------------------
     if (cart_air > 0) {
         var e = CFG_JUMP_TICKS - cart_air;
-        base = base - (4 * CFG_JUMP_LIFT * e * (CFG_JUMP_TICKS - e)) / (CFG_JUMP_TICKS * CFG_JUMP_TICKS);
+        mc_cart_y = mc_cart_y
+        - (4 * CFG_JUMP_LIFT * e * (CFG_JUMP_TICKS - e)) / (CFG_JUMP_TICKS * CFG_JUMP_TICKS);
     }
 
     # -- which way the rail is throwing it: outward is AGAINST the bend -----------------------------
-    var outward = 0;
+    mc_cart_outward = 0;
     if (trk_live(trk_abs_seg) == 1) {
         var cv = trk_curve_at(trk_abs_seg);
-        if (cv > 0) { outward = 0 - 1; }
-        if (cv < 0) { outward = 1; }
+        if (cv > 0) { mc_cart_outward = 0 - 1; }
+        if (cv < 0) { mc_cart_outward = 1; }
     }
     var warn = cart_warn();
     var tip = 0;
     if (warn >= 2) { tip = CFG_TIP_RU; }
     if (warn >= 3) { tip = 2 * CFG_TIP_RU; }
-    if (outward == 0) { tip = 0; }
     # the INSIDE wheel is the one that lifts
-    var lift_l = 0;
-    var lift_r = 0;
-    if (outward > 0) { lift_l = tip; }
-    if (outward < 0) { lift_r = tip; }
+    mc_cart_ll = 0;
+    mc_cart_lr = 0;
+    if (mc_cart_outward > 0) { mc_cart_ll = tip; }
+    if (mc_cart_outward < 0) { mc_cart_lr = tip; }
 
-    var kl  = mc_px(ccx - CFG_CART_HW, cz);
-    var kr  = mc_px(ccx + CFG_CART_HW, cz);
-    var kbl = mc_py(base - lift_l, cz);
-    var kbr = mc_py(base - lift_r, cz);
-    var ktl = mc_py(base - lift_l - CFG_CART_H, cz);
-    var ktr = mc_py(base - lift_r - CFG_CART_H, cz);
-    var rim = base - CFG_CART_H - (lift_l + lift_r) / 2;
+    # -- where the camera is as the model sees it. Tilting the cart is lifting it by a straight line in x, so
+    #    undoing that at the camera's own x leaves an upright model and the camera a little higher or lower.
+    var ex = 0 - mc_cart_x * MC_Q;
+    var ey = mc_cart_lift(ex) - mc_cart_y * MC_Q;
+    var out = 0;
+    if (ex > CART_SIDE) { out = 1; }
+    if (ex < 0 - CART_SIDE) { out = 1; }
+    if (ey < CART_TOP) { out = 1; }
+    if (ey > CART_BOTTOM) { out = 1; }
+    mc_cart_out = mc_cart_out + out;
+    return out;
+}
 
+# a model point's pixel column and row, from its position relative to the camera in the model's units
+fn mc_mx(x, z): i64 { return MC_DX + MC_CX + mc_shx + mc_div_round(x * MC_FOCAL, z); }
+# ...the row
+fn mc_my(y, z): i64 { return MC_DY + MC_CY + mc_shy + mc_div_round(y * MC_FOCAL, z); }
+
+# emit the model's rows that face the camera, far to near; returns how many those are
+fn mc_cart_model(): i64 {
+    var hidden = CART_PART_DUCKED;
+    if (cart_crouch > 0) { hidden = CART_PART_RIDER; }
+    var ox = mc_cart_x * MC_Q;
+    var oy = mc_cart_y * MC_Q;
+    var oz = CFG_CART_RZ * MC_Q;
+    var n = 0;
+    var i = 0;
+    while (i < CART_TRIANGLES) {
+        var r = i * 16;
+        if (cart_rows[r] != hidden) {
+            var xa = ox + cart_rows[r + 1];
+            var ya = oy + cart_rows[r + 2] - mc_cart_lift(cart_rows[r + 1]);
+            var za = oz + cart_rows[r + 3];
+            var xb = ox + cart_rows[r + 6];
+            var yb = oy + cart_rows[r + 7] - mc_cart_lift(cart_rows[r + 6]);
+            var zb = oz + cart_rows[r + 8];
+            var xc = ox + cart_rows[r + 11];
+            var yc = oy + cart_rows[r + 12] - mc_cart_lift(cart_rows[r + 11]);
+            var zc = oz + cart_rows[r + 13];
+            # the way it faces is (b - a) x (c - a), and the camera is at 0. ⚠ Decided here and not from the
+            # pixels: rounding them turns a sliver around.
+            var ux = xb - xa;  var uy = yb - ya;  var uz = zb - za;
+            var vx = xc - xa;  var vy = yc - ya;  var vz = zc - za;
+            var facing = (uy * vz - uz * vy) * xa + (uz * vx - ux * vz) * ya + (ux * vy - uy * vx) * za;
+            if (facing < 0) {
+                n = n + 1;
+                mc_emit(&mc_vtx_a, &mc_n_a,
+                  mc_mx(xa, za), mc_my(ya, za), (MC_WSC * za) / MC_Q, cart_rows[r + 4], cart_rows[r + 5],
+                  mc_mx(xb, zb), mc_my(yb, zb), (MC_WSC * zb) / MC_Q, cart_rows[r + 9], cart_rows[r + 10],
+                  mc_mx(xc, zc), mc_my(yc, zc), (MC_WSC * zc) / MC_Q, cart_rows[r + 14], cart_rows[r + 15]);
+            }
+        }
+        i = i + 1;
+    }
+    return n;
+}
+
+# the cart where mc_cart_place put it: sparks, then the model
+fn mc_cart_draw(): i64 {
     # -- sparks off the OUTSIDE wheel, behind the body so the cart stays in front of them ----------
     # ⚠ The flicker is a hash of the tick, never fx_rand: the simulation's generator advances with
     #   the simulation ONLY, or a dropped frame would desynchronise the replay.
-    if (tip > 0) {
-        if (mc_room(4) == 1) {
-            var sx = ccx + outward * CFG_CART_HW;
+    if (mc_cart_ll + mc_cart_lr > 0) {
+        if (mc_room(2) == 1) {
+            var cz = CFG_CART_RZ;
+            var cw = mc_wof(cz);
+            var outward = mc_cart_outward;
+            var base = mc_cart_y;
+            var sx = mc_cart_x + outward * CFG_CART_HW;
             var fl = (cart_ticks * 2654435761) >>> 7;
             var reach = 8 + (fl & 7);
             var rise  = 4 + ((fl >>> 3) & 3);
@@ -708,36 +781,34 @@ fn mc_cart_draw(cam_x): i64 {
               sp1x, sp1y, cw, ATL_SPARK_U, ATL_SPARK_V);
         }
     }
+    return mc_cart_model();
+}
 
-    # -- the body: the rear plate from the atlas ----------------------------------------------------
-    mc_quad(&mc_vtx_a, &mc_n_a,
-      kl, ktl, cw, ATL_CART_U0, ATL_CART_V0,   kr, ktr, cw, ATL_CART_U1, ATL_CART_V0,
-      kr, kbr, cw, ATL_CART_U1, ATL_CART_V1,   kl, kbl, cw, ATL_CART_U0, ATL_CART_V1);
-
-    # -- the core crate, strapped on the right of the load bed ---------------------------------------
-    var xl = mc_px(ccx + CFG_CRATE_X0, cz);
-    var xr = mc_px(ccx + CFG_CRATE_X1, cz);
-    var yb = mc_py(rim, cz);
-    var yt = mc_py(rim - CFG_CRATE_H, cz);
-    mc_quad(&mc_vtx_a, &mc_n_a,
-      xl, yt, cw, ATL_CRATE_U0, ATL_CRATE_V0,   xr, yt, cw, ATL_CRATE_U1, ATL_CRATE_V0,
-      xr, yb, cw, ATL_CRATE_U1, ATL_CRATE_V1,   xl, yb, cw, ATL_CRATE_U0, ATL_CRATE_V1);
-
-    # -- the rider, braced on the left: a trapezoid silhouette with a helmet lamp -------------------
-    # ⭐ DUCKING IS VISIBLE: crouched, only the helmet clears the rim. That is the whole read of the
-    #   verb — the beam passes over what is left.
-    var rh = CFG_RIDER_H;
-    if (cart_crouch > 0) { rh = CFG_RIDER_DUCK_H; }
-    var bl = mc_px(ccx + CFG_RIDER_X - CFG_RIDER_HW, cz);
-    var br = mc_px(ccx + CFG_RIDER_X + CFG_RIDER_HW, cz);
-    var hl = mc_px(ccx + CFG_RIDER_X - CFG_RIDER_HEAD_HW, cz);
-    var hr = mc_px(ccx + CFG_RIDER_X + CFG_RIDER_HEAD_HW, cz);
-    var ry0 = mc_py(rim, cz);
-    var ry1 = mc_py(rim - rh, cz);
-    mc_quad(&mc_vtx_a, &mc_n_a,
-      hl, ry1, cw, ATL_RIDER_U0, ATL_RIDER_V0,   hr, ry1, cw, ATL_RIDER_U1, ATL_RIDER_V0,
-      br, ry0, cw, ATL_RIDER_U1, ATL_RIDER_V1,   bl, ry0, cw, ATL_RIDER_U0, ATL_RIDER_V1);
-    return 0;
+# ⭐ THE MODEL AND THE RULES HAVE TO AGREE ON HOW TALL THINGS ARE. A beam is hung to take a standing rider's
+# head and to clear a ducked one and the crate, by numbers in config.cyr; the heights themselves are in the table.
+# 1 if every part of the model is as tall as config.cyr says and the rows are for this camera distance
+fn mc_cart_model_ok(): i64 {
+    if (CART_DISTANCE != CFG_CART_RZ * MC_Q) { return 0; }
+    var tall: i64[8];                                  # each part's highest point: y goes down, so the smallest
+    var k = 0;
+    while (k < 8) { tall[k] = 0; k = k + 1; }
+    var i = 0;
+    while (i < CART_TRIANGLES) {
+        var part = cart_rows[i * 16];
+        k = 0;
+        while (k < 3) {
+            var y = cart_rows[i * 16 + 2 + 5 * k];
+            if (y < tall[part]) { tall[part] = y; }
+            k = k + 1;
+        }
+        i = i + 1;
+    }
+    if (tall[CART_PART_TUB] != 0 - CFG_CART_H * MC_Q) { return 0; }
+    if (tall[CART_PART_RIDER] != 0 - (CFG_CART_H + CFG_RIDER_H) * MC_Q) { return 0; }
+    if (tall[CART_PART_DUCKED] != 0 - (CFG_CART_H + CFG_RIDER_DUCK_H) * MC_Q) { return 0; }
+    # a beam's underside, seen from the rail
+    if (tall[CART_PART_CRATE] <= (CFG_BEAM_BOT - MC_FLOOR_Y) * MC_Q) { return 0; }
+    return 1;
 }
 
 # ---- build one frame -------------------------------------------------------------------------------------
@@ -752,6 +823,25 @@ fn mc_cart_draw(cam_x): i64 {
 #
 # cam_x is the cart's lateral offset from the centre line, in RENDER UNITS.
 fn mc_build(cam_x): i64 {
+    var peak_d = mc_peak_d;
+    var peak_n = mc_peak_n;
+    var short = 0;
+    mc_build_once(cam_x, 0);
+    # ⚠ A refused detail may have been culled anyway and free nothing, so this repeats, asking for more each time,
+    #   until everything fits or there is no detail left to refuse. 1 frame in thousands comes here at all.
+    while (mc_drop_full > 0) {
+        if (mc_give_up > 0) { return mc_n_a; }                     # none left: the gate reports the drops
+        short = short + mc_drop_full;
+        mc_peak_d = peak_d;                                        # of the frame that is kept, not of this one
+        mc_peak_n = peak_n;
+        mc_build_once(cam_x, short);
+    }
+    return mc_n_a;
+}
+
+# build the frame once, without the farthest `give_up` triangles of optional detail
+fn mc_build_once(cam_x, give_up): i64 {
+    mc_give_up = give_up;
     mc_n_a = 0;
     mc_drop_flat = 0;
     mc_drop_huge = 0;
@@ -943,7 +1033,8 @@ fn mc_build(cam_x): i64 {
     # ⇒ The player's own cart is never hidden by something it has left behind. Passed objects slide
     #   behind it and off the bottom of the frame instead. Every object AHEAD of the cart is still
     #   drawn before it, where painter's order and physics agree.
-    mc_cart_draw(cam_x);
+    mc_cart_place(cam_x);
+    mc_cart_draw();
     # the HUD goes on top of everything, and is never shaken
     mc_hud();
     return mc_n_a;

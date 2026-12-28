@@ -366,16 +366,23 @@ fn mc_fo_emit(w): i64 {
     return got;
 }
 
-# ---- the budget reserve --------------------------------------------------------------------------
-# ⛔ OPTIONAL DETAIL ASKS PERMISSION. The per-record cap is 256 and mc_emit's over-budget path drops
-# silently — so whatever is emitted LAST is whatever gets lost, and the cart is drawn last because
-# painter's order demands it. Gating optional geometry on remaining room inverts that: the things
-# that can be spared are the things that go.
-var mc_refused = 0;        # optional detail declined for want of room this frame — counted, not silent
+# ---- the budget ----------------------------------------------------------------------------------
+# ⛔ OPTIONAL DETAIL ASKS PERMISSION. The per-record cap is 256 and mc_emit's over-budget path drops whatever comes
+# last, which is the cart and the HUD, because painter's order demands it.
+# ⛔⛔ IT USED TO BE A RESERVE: detail was refused once fewer than 32 triangles were left. But the walk goes far to near,
+#   so the walls and floors of every nearer slab were still to come, and nothing counted them. With the flat cart that
+#   never showed (241 of 256 at most, over 2.4 million frames); with the modelled one, 972,000 frames lost 9 triangles
+#   of the HUD, and this gate's 2,520 frames none.
+# ⇒ mc_build builds the frame with everything in it. When that doesn't fit, it builds it again and gives up as many
+#   triangles of detail as were lacking. The walk makes them the FARTHEST ones, which are the smallest on screen.
+# ⚠ Beams and the fork's sign don't ask: what the player has to act on is no detail.
+var mc_give_up = 0;        # triangles of optional detail still to be refused in this build
+var mc_refused = 0;        # optional detail refused this frame — counted, not silent
 
-# 1 if n more optional triangles fit without eating the cart-and-HUD reserve
+# 1 if this optional detail, up to n triangles, is to be drawn
 fn mc_room(n): i64 {
-    if (mc_n_a + n <= MC_TRI_MAX - CFG_TRI_RESERVE) { return 1; }
+    if (mc_give_up <= 0) { return 1; }
+    mc_give_up = mc_give_up - n;
     mc_refused = mc_refused + 1;
     return 0;
 }

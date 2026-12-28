@@ -211,7 +211,10 @@ fn mc_sign_dry(y0, ink): i64 {
 
 # paint the sprite atlas at u 32..47: cart, crate, rider, beam, gem, spark, HUD, and the fork's sign
 fn mc_tex_atlas(): i64 {
-    # -- the cart's rear plate, 16 x 10 at (32, 0): rim, hazard band, tail lamps, wheels over the rails
+    # ⚠ WHERE THE CART'S TILES LIE IS IN THE MODEL (katachi's examples/cart.cyr), which puts its faces on them:
+    #   moving one here means writing cartmodel.cyr again.
+    # -- the cart's rear plate, 16 x 8 at (32, 0): rim, hazard band, tail lamps; and below it, at (32, 8), what it
+    #    stands on: wheels over the rails
     mc_row(32, 0, "RRRRRRRRRRRRRRRR");
     mc_row(32, 1, "dddddddddddddddd");
     mc_row(32, 2, "dppppppppppppppd");
@@ -220,8 +223,8 @@ fn mc_tex_atlas(): i64 {
     mc_row(32, 5, "drpppppppppppprd");
     mc_row(32, 6, "dLLppppppppppLLd");
     mc_row(32, 7, "bbbbbbbbbbbbbbbb");
-    mc_row(32, 8, "cwwwwccccccwwwwc");
-    mc_row(32, 9, "cwhhwccccccwhhwc");
+    mc_row(32, 8, "wwwccccccccccwww");
+    mc_row(32, 9, "whwccccccccccwhw");
 
     # -- the core crate, 8 x 8 at (32, 10): olive steel, two straps, and the thing you stole glowing
     mc_row(32, 10, "eeeeeeee");
@@ -233,14 +236,14 @@ fn mc_tex_atlas(): i64 {
     mc_row(32, 16, "esoooose");
     mc_row(32, 17, "eeeeeeee");
 
-    # -- the rider, 8 x 8 at (40, 10): helmet with a lamp, visor, suit. Mapped onto a trapezoid.
-    mc_row(40, 10, "HHHYYHHH");
-    mc_row(40, 11, "HHHYYHHH");
-    mc_row(40, 12, "HvvvvvvH");
-    mc_row(40, 13, "uuuuuuuu");
-    mc_row(40, 14, "uuuuuuuu");
-    mc_row(40, 15, "uuuuuuuu");
-    mc_row(40, 16, "uuuuuuuu");
+    # -- the rider, 8 x 8 at (40, 10), the same on all four sides: helmet with a reflecting band, suit with straps
+    mc_row(40, 10, "HHHHHHHH");
+    mc_row(40, 11, "HaaaaaaH");
+    mc_row(40, 12, "HHHHHHHH");
+    mc_row(40, 13, "uudddduu");
+    mc_row(40, 14, "udduuddu");
+    mc_row(40, 15, "uduuuudu");
+    mc_row(40, 16, "uduuuudu");
     mc_row(40, 17, "uuuuuuuu");
 
     # -- a beam's face, 16 x 8 at (32, 18): timber edges, hazard bands across the middle
@@ -306,6 +309,35 @@ fn mc_tex_atlas(): i64 {
     mc_sign_wet(ATL_SIGN_ROW + ATL_SIGN_H, 110);                # WET, unlit ('n')
     mc_sign_dry(ATL_SIGN_ROW + 2 * ATL_SIGN_H, 106);            # DRY, lit ('j')
     mc_sign_dry(ATL_SIGN_ROW + 3 * ATL_SIGN_H, 110);            # DRY, unlit
+
+    # -- the rest of the cart, below the sign. op 0x0F has no light, so the sides are painted darker than the rear.
+    # the outside of a long side, 16 x 8 at (32, 100), and the wheels under it at (32, 108)
+    mc_row(32, 100, "RRRRRRRRRRRRRRRR");
+    mc_row(32, 101, "bbbbbbbbbbbbbbbb");
+    mc_row(32, 102, "bdddbddddddbdddb");
+    mc_row(32, 103, "bdddbddddddbdddb");
+    mc_row(32, 104, "bdddbddddddbdddb");
+    mc_row(32, 105, "bdddbddddddbdddb");
+    mc_row(32, 106, "bbbbbbbbbbbbbbbb");
+    mc_row(32, 107, "bbbbbbbbbbbbbbbb");
+    mc_row(32, 108, "ccwwwccccccwwwcc");
+    mc_row(32, 109, "ccwhwccccccwhwcc");
+    # the inside of a wall, 16 x 4 at (32, 110), lit at the rim, and the load bed's planks at (32, 114)
+    mc_row(32, 110, "RRRRRRRRRRRRRRRR");
+    mc_row(32, 111, "dddddddddddddddd");
+    mc_row(32, 112, "bbbbbbbbbbbbbbbb");
+    mc_row(32, 113, "cccccccccccccccc");
+    mc_row(32, 114, "bbbbbbbbbbbbbbbb");
+    mc_row(32, 115, "cccccccccccccccc");
+    mc_row(32, 116, "bbbbbbbbbbbbbbbb");
+    mc_row(32, 117, "cccccccccccccccc");
+    # the crate's lid, 8 x 4 at (32, 118), and the top of the helmet, 8 x 2 at (40, 118), the lamp over the forehead
+    mc_row(32, 118, "esoooose");
+    mc_row(32, 119, "esoooose");
+    mc_row(32, 120, "esoooose");
+    mc_row(32, 121, "eeeeeeee");
+    mc_row(40, 118, "HHYYYYHH");
+    mc_row(40, 119, "HHHHHHHH");
     return 0;
 }
 

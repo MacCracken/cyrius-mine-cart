@@ -7,6 +7,48 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and this pro
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-27
+
+**The cart is a 3D model.** Cart, crate and rider were three flat cards that looked the same from every side,
+while the camera swings up to 8 m to either side of them. They are 68 triangles now, written as a table of
+integers by katachi, whose first user this is. The simulation does not change: every ride goes as it did.
+
+### Added
+
+- **`src/cartmodel.cyr`**: the cart as rows of triangles, written by katachi 0.1.0 from its `examples/cart.cyr`. The file is
+  committed like any other source, so the game depends on nothing new. An open tub with the
+  crate and the rider in it, the rider in two poses. The rows are in an order that is right from everywhere the
+  camera can be, so there is still no depth buffer and no sorting; the ones that face away are skipped.
+- **Tiles** for the cart's sides, inside, load bed and wheels, the crate's lid and the helmet's top, at rows
+  100–121 of the atlas. Rear plate, crate and rider keep their places; the wheels and the rider are painted anew.
+- **`--check` holds the model to the game**: it is as tall as the beams assume and was written for this camera, no
+  frame is seen from a place its rows are not sorted for, and a frame that doesn't fit gives up far details and
+  nothing else.
+
+### Changed
+
+- **A frame that is too full is built again without its farthest optional details.** Before, detail was refused
+  once fewer than 32 triangles were left, which did not count the walls and floors still to come. The flat cart
+  never came near the limit (241 of 256 at most, in 2.4 million frames). The model did: with the old rule, 972,000
+  frames lost 9 triangles of the display, and the 2,520 frames of `--check` showed none of it. Now as many frames
+  lose none, and 20 of them give up a detail.
+- **Beams and the fork's sign no longer ask for room.** What the player has to act on is not optional.
+- **Recorded rides are revision 3.** The rides are the same, but a log holds a hash of its last frame, and that looks
+  different now. So logs of 0.3.2 and 0.3.3 are refused by name.
+- The README's pictures are taken again, except the one that compares 0.2.1 with 0.2.2.
+
+### Removed
+
+- `CFG_TRI_RESERVE` and the constants of the flat cards: `ATL_CART_*`, `ATL_CRATE_*`, `ATL_RIDER_*`, `CFG_CRATE_*`,
+  `CFG_RIDER_X`, `CFG_RIDER_HW` and `CFG_RIDER_HEAD_HW`.
+
+### Notes
+
+- Triangles per frame of `--check`: 157–215 → 181–238.
+- The tub hides about 25 rows of pixels more of the track straight ahead than the flat plate did.
+- `--sim` prints the same telemetry as 0.3.3 for 5,400 frames, hands off and with the autopilot.
+- **Not on hardware yet**, like everything since 0.2.1. The pictures are the CPU reference's.
+
 ## [0.3.3] — 2026-12-24
 
 **The toolchain moves to cyrius 6.7.24, the pin agnos itself builds with since 1.58.0,** so the game and the

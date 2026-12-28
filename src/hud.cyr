@@ -13,7 +13,7 @@
 # ⛔ IT IS PART OF THE SAME op 0x0F RECORD. There is no overlay op to put it in — a second 0x0F record
 # would black out the first — so the HUD is textured triangles like everything else: glyphs and swatches
 # from the sprite atlas, screen-space, drawn LAST so painter's order puts it on top. The gate therefore
-# validates it like any other geometry, and the budget reserve (CFG_TRI_RESERVE) holds room for it.
+# validates it like any other geometry, and mc_build gives up far detail before a triangle of it (18 at most).
 # ⚠ Screen-space means every vertex shares one w, which makes the perspective-correct interpolation
 #   exactly affine — texels land on whole pixels because every quad is sized in whole texels.
 # ⚠ Not shaken. The derail shake moves the WORLD; a readout that jitters is a readout nobody can read.

@@ -29,9 +29,9 @@ numbers (triangle counts, `|D|` margins, sim telemetry) live in the README and t
   reaches one), then a ride with `--record /tmp/ride.dvrp`, and `--replay` of that log on a host.
   `--verify` is the only instrument that can see a picture that is ABI-legal and wrong.
   - agnos's `scripts/burn/stage-tools.sh` copies `build/mine-cart_agnos` from this repo as committed.
-  - A log records which simulation made it (0.2.2 is revision 0, 0.2.3–0.3.1 revision 1, 0.3.2 and later
-    revision 2), and a build refuses another revision's log by name — replay a log with a build of the
-    same revision.
+  - A log records which simulation made it (0.2.2 is revision 0, 0.2.3–0.3.1 revision 1, 0.3.2 and 0.3.3
+    revision 2, 0.4.0 and later revision 3), and a build refuses another revision's log by name — replay
+    a log with a build of the same revision.
 - **Tuning — step 4's question, and now step 6's.** `--sim` says: hands off, the cart falls into the
   first gap at 89 m every time and never reaches a fork; the reference autopilot takes every fork's wet
   shaft and still never dies in two minutes, though it slips measurably more there (the CHANGELOG has

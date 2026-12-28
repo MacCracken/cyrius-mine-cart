@@ -176,21 +176,14 @@ var MC_SLAB_MAX = 24;                # endpoint array capacity; the ladder produ
 # ceiling left a black wedge across the top of every frame.
 # ⇒ 0.2.2 removed the gates and pays with culling instead (see mc_emit): a triangle wholly outside
 #   the draw rect is not emitted at all, which frees ~100 triangles a frame that were being spent on
-#   geometry beside, above and below the screen. What remains is the reserve below.
-# ⭐⭐ A RESERVE, NOT JUST A BUDGET. Distance gating alone is arithmetic that has to be redone every
-# time anything is added — and it was already wrong once: the analytic worst case said 248 of 256
-# while real play measured 256 of 256 with 1246 triangles dropped, because hazards and pickups were
-# not in the sum. A reserve is a GUARANTEE instead of a calculation: optional detail refuses to emit
-# unless this much room remains, so the cart cannot be the thing that gets dropped.
-# ⚠ WHAT THE RESERVE HOLDS ROOM FOR, drawn after all optional detail: the cart (sparks 2, body 2,
-#   crate 2, rider 2 = 8) and the HUD (depth 8, integrity 4, speed 6 = 18) — 26, plus slack.
-var CFG_TRI_RESERVE = 32;
+#   geometry beside, above and below the screen. A frame that is too full even so is built again
+#   without its farthest optional detail (mc_build, and mc_room in emit.cyr).
 
 # ---- what stands on the track, in render units (+y is DOWN, the eye is at 0) ----------------------------
 # ⭐ A BEAM HANGS AT RIDER HEIGHT. The rim of the cart is at MC_FLOOR_Y - CFG_CART_H = 50; a standing
 # rider reaches 50 - CFG_RIDER_H = 38 and a crouched one 50 - CFG_RIDER_DUCK_H = 45. A beam whose
 # underside is at 42 therefore takes a standing rider's head and clears a crouched one — the verb,
-# drawn. (The crate tops out at 50 - CFG_CRATE_H = 44 and clears it too.)
+# drawn. The crate has to clear it too. mc_cart_model_ok holds the model to these heights.
 var CFG_BEAM_TOP   = 30;             # top edge of a beam
 var CFG_BEAM_BOT   = 42;             # underside — between the crouched and the standing rider
 var CFG_BEAM_DEPTH = 4;              # thickness along the track (32 cm); the camera sees its top
@@ -205,16 +198,10 @@ var CFG_SIGN_X1    = 60;             # outer edge
 var CFG_SIGN_TOP   = 56;             # above the eye
 var CFG_SIGN_BOT   = 12;
 
-# ---- the cart's parts, in render units, relative to its centre line and rim ----------------------------
+# ---- the cart, in render units. Its shape is in cartmodel.cyr --------------------------------------------
 var CFG_JUMP_LIFT  = 12;             # height at the top of the jump's arc (~1 m)
 var CFG_TIP_RU     = 3;              # the inside wheel lifts this much at warn 2, twice it at warn 3
-var CFG_CRATE_X0   = 1;              # the core crate, strapped right of centre
-var CFG_CRATE_X1   = 15;
-var CFG_CRATE_H    = 6;
-var CFG_RIDER_X    = 0 - 9;          # the rider, braced on the left
-var CFG_RIDER_HW   = 6;              # shoulders
-var CFG_RIDER_HEAD_HW = 3;           # helmet
-var CFG_RIDER_H    = 12;             # standing, above the rim
+var CFG_RIDER_H    = 12;             # the rider standing, above the rim
 var CFG_RIDER_DUCK_H = 5;            # crouched: only the helmet clears the rim
 var CFG_SHAKE_PX   = 5;              # derail-clock shake, whole pixels at the last tick
 
@@ -264,18 +251,6 @@ var MC_TEX_RAILPAIR = 3276800;       # 50 << 16 — start of the rail-pair strip
 var MC_TEX_RAILEND  = 4128767;       # (63 << 16) - 1 — its end: 13 texels, rails centred at 56.5
 
 # ---- the sprite atlas: u 32..47, fixed v rows. Ends are (n << 16) - 1, per the edge rule above. -------
-var ATL_CART_U0   = 2097152;         # 32 << 16   the cart's rear plate: 16 x 10 texels
-var ATL_CART_U1   = 3145727;         # (48 << 16) - 1
-var ATL_CART_V0   = 0;               # rows 0..9
-var ATL_CART_V1   = 655359;          # (10 << 16) - 1
-var ATL_CRATE_U0  = 2097152;         # 32 << 16   the core crate: 8 x 8, rows 10..17
-var ATL_CRATE_U1  = 2621439;         # (40 << 16) - 1
-var ATL_CRATE_V0  = 655360;          # 10 << 16
-var ATL_CRATE_V1  = 1179647;         # (18 << 16) - 1
-var ATL_RIDER_U0  = 2621440;         # 40 << 16   the rider: 8 x 8, rows 10..17
-var ATL_RIDER_U1  = 3145727;         # (48 << 16) - 1
-var ATL_RIDER_V0  = 655360;
-var ATL_RIDER_V1  = 1179647;
 var ATL_BEAM_U0   = 2097152;         # 32 << 16   a beam's front face: 16 x 8, rows 18..25
 var ATL_BEAM_U1   = 3145727;
 var ATL_BEAM_V0   = 1179648;         # 18 << 16
