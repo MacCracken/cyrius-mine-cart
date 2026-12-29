@@ -7,6 +7,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and this pro
 
 ## [Unreleased]
 
+**The rider ducks.** They were up in one picture and down in the next. Now they sink in four ticks and come up in four.
+
+### Changed
+
+- **`src/cartmodel.cyr` has five riders**, from standing to ducked, 128 rows in place of 68. It is written by ayatsuri 0.1.0 from its
+  `docs/examples/models/cart.cyr`: one rider with bones and one movement. The first and the last of the five are the two
+  that were there before, to the last number. At most 38 rows face the camera at once, as before.
+- **The picture follows the tick of the crouch** (`mc_rider`). Nothing else does: a beam hits or misses at the same ticks,
+  and 20,000 ticks hands-off give the same 168 hits.
+- **`--check` also asks that each rider is lower than the one before.**
+- **Recorded rides are revision 4.** The rides are the same, but a log holds a hash of its last frame, and that can look
+  different now. So logs of 0.4.0 are refused by name.
+
 ## [0.4.0] — 2026-12-27
 
 **The cart is a 3D model.** Cart, crate and rider were three flat cards that looked the same from every side,

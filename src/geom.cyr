@@ -641,12 +641,12 @@ fn mc_cart_slab(): i64 {
 
 # ---- ⭐⭐ THE CART IS A MODEL: ROWS OF TRIANGLES FROM cartmodel.cyr --------------------------------------
 # It used to be three flat cards — plate, crate, rider — which look the same from every side while the camera
-# swings up to 100 ru to either side of the cart. The model is written with katachi (its examples/cart.cyr) and
-# comes as integers, so nothing is loaded and there is no floating point here.
+# swings up to 100 ru to either side of the cart. The model is written with katachi and ayatsuri (whose
+# docs/examples/models/cart.cyr it is) and comes as integers, so nothing is loaded and there is no floating point here.
 # ⛔ THE ORDER OF THE ROWS IS THE DEPTH TEST, and it is right only for a camera where CART_SIDE, CART_TOP and
 #   CART_BOTTOM allow one. mc_cart_place counts every frame outside of that, and the gate holds the count at zero.
 # ⚠ A row that faces away is skipped here, every frame, because which ones do depends on the camera.
-# ⚠ The rider is in the table twice, standing and ducked. One of the two is drawn.
+# ⚠ The rider is in the table several times, from CART_PART_RIDER, standing, to CART_PART_DUCKED. One of them is drawn.
 var MC_Q = 256;            # the model's units in one render unit
 var mc_cart_x   = 0;       # the centre line at the cart, relative to the camera, render units
 var mc_cart_y   = 0;       # the rail head under it, the jump included
@@ -711,10 +711,19 @@ fn mc_mx(x, z): i64 { return MC_DX + MC_CX + mc_shx + mc_div_round(x * MC_FOCAL,
 # ...the row
 fn mc_my(y, z): i64 { return MC_DY + MC_CY + mc_shy + mc_div_round(y * MC_FOCAL, z); }
 
+# Which rider this tick shows. A crouch goes one rider further down each tick, stays, and comes up in as many at its
+# end: with CART_PART_DUCKED 4 after CART_PART_RIDER, ducked from the 4th tick to the 4th before the last.
+# ⚠ ONLY THE PICTURE. Whether a beam hits is cart_crouch's to say, from its first tick to its last, as it always was.
+fn mc_rider(): i64 {
+    var step = CFG_CROUCH_TICKS - cart_crouch + 1;
+    if (step > cart_crouch) { step = cart_crouch; }
+    if (step > CART_PART_DUCKED - CART_PART_RIDER) { step = CART_PART_DUCKED - CART_PART_RIDER; }
+    return CART_PART_RIDER + step;
+}
+
 # emit the model's rows that face the camera, far to near; returns how many those are
 fn mc_cart_model(): i64 {
-    var hidden = CART_PART_DUCKED;
-    if (cart_crouch > 0) { hidden = CART_PART_RIDER; }
+    var shown = mc_rider();
     var ox = mc_cart_x * MC_Q;
     var oy = mc_cart_y * MC_Q;
     var oz = CFG_CART_RZ * MC_Q;
@@ -722,7 +731,7 @@ fn mc_cart_model(): i64 {
     var i = 0;
     while (i < CART_TRIANGLES) {
         var r = i * 16;
-        if (cart_rows[r] != hidden) {
+        if (cart_rows[r] < CART_PART_RIDER || cart_rows[r] == shown) {
             var xa = ox + cart_rows[r + 1];
             var ya = oy + cart_rows[r + 2] - mc_cart_lift(cart_rows[r + 1]);
             var za = oz + cart_rows[r + 3];
@@ -789,6 +798,7 @@ fn mc_cart_draw(): i64 {
 # 1 if every part of the model is as tall as config.cyr says and the rows are for this camera distance
 fn mc_cart_model_ok(): i64 {
     if (CART_DISTANCE != CFG_CART_RZ * MC_Q) { return 0; }
+    if (CART_PART_DUCKED > 7) { return 0; }            # `tall` has room for 7 parts
     var tall: i64[8];                                  # each part's highest point: y goes down, so the smallest
     var k = 0;
     while (k < 8) { tall[k] = 0; k = k + 1; }
@@ -806,6 +816,12 @@ fn mc_cart_model_ok(): i64 {
     if (tall[CART_PART_TUB] != 0 - CFG_CART_H * MC_Q) { return 0; }
     if (tall[CART_PART_RIDER] != 0 - (CFG_CART_H + CFG_RIDER_H) * MC_Q) { return 0; }
     if (tall[CART_PART_DUCKED] != 0 - (CFG_CART_H + CFG_RIDER_DUCK_H) * MC_Q) { return 0; }
+    # each rider between those two is lower than the one before
+    k = CART_PART_RIDER + 1;
+    while (k <= CART_PART_DUCKED) {
+        if (tall[k] <= tall[k - 1]) { return 0; }
+        k = k + 1;
+    }
     # a beam's underside, seen from the rail
     if (tall[CART_PART_CRATE] <= (CFG_BEAM_BOT - MC_FLOOR_Y) * MC_Q) { return 0; }
     return 1;

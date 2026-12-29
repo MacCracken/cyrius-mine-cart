@@ -449,7 +449,7 @@ fn mc_replay(path): i64 {
             ps("mine-cart: "); ps(path); ps(" was recorded by simulation revision "); pn(rp_get16(buf + 6));
             ps(", and this build is revision "); pn(RP_SIM_REV); nl();
             ps("           -- replay it with the build that recorded it (0.2.2 is revision 0, 0.2.3-0.3.1 is 1,"); nl();
-            ps("              0.3.2-0.3.3 is 2)"); nl();
+            ps("              0.3.2-0.3.3 is 2, 0.4.0 is 3)"); nl();
             return 2;
         }
         ps("mine-cart: "); ps(path); ps(" is not a DEEPVEIN input log (reason "); pn(rp_err); ps(")"); nl();

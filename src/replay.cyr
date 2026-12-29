@@ -40,8 +40,8 @@ var RP_MAX_TICKS = 216000;          # one hour at 60 Hz — 432 KB of words
 #   changes the final frame, because its hash is in the log too. It sits in what 0.2.2 wrote as a
 #   reserved zero, so revision 0 is exactly the 0.2.2 simulation.
 # 1 = forks, 2 = 0.3.2 (hazard-pair spacing, floor and wall edges), 3 = 0.4.0 (the cart is a
-# model: the same rides, another final frame)
-var RP_SIM_REV = 3;
+# model: the same rides, another final frame), 4 = the rider ducks in five pictures (again only the frame)
+var RP_SIM_REV = 4;
 
 var rp_buf   = 0;                   # the log being recorded (heap)
 var rp_cap_frame = 0;               # the canonical frame hash, taken the tick the log filled
