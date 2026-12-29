@@ -22,6 +22,19 @@ numbers (triangle counts, `|D|` margins, sim telemetry) live in the README and t
 
 ### Available now (no external blocker)
 
+- **Repair the ducking rider's commit: rebuild the programs in `build/`.** `bf609f7` (2026-12-29) took the
+  whole patch from ayatsuri — five riders in `src/cartmodel.cyr`, replay revision 4 — but not the rebuilt
+  programs, so CI has failed since then at "Committed binaries and lib/ match the source". Tried in a copy:
+  after the rebuild `mine-cart --check` exits 95 and `cyrius audit` passes. Five of the six change
+  (`dumptex` stays as it is):
+
+  ```sh
+  cyrius build src/main.cyr build/mine-cart && cyrius build --agnos src/main.cyr build/mine-cart_agnos
+  for t in film shot refrender dumptex; do cyrius build tools/$t.cyr build/$t; done
+  ```
+
+  - The rider's table itself needs no update. ayatsuri 0.3.0 is out, and its `docs/examples/models/cart.cyr`
+    writes the same `cartmodel.cyr`, byte for byte.
 - **Run it on the hardware.** Nothing since 0.2.1 has been on a GPU — neither 0.2.2's changes
   (culling, the camera, the atlas, the HUD) nor the forks. In order: `run /bin/mine-cart --check`
   (must print exit 95 on agnos too), `--verify` (frame 120, GPU vs CPU reference, must be
